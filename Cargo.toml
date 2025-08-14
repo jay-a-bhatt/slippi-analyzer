@@ -28,6 +28,12 @@ peppi = "2.1.1"
 rayon = "1.10.0"
 rfd = "0.15.4"
 walkdir = "2.5.0"
+egui_extras = { version = "0.32.0", features = ["all_loaders"] }
+image = { version = "0.25", features = ["jpeg", "png"] }
+
+getrandom = { version = "0.3.2", features = ["wasm_js"] }
+getrandom_0_2 = { package = "getrandom", version = "0.2.15", features = ["js"] }
+futures = "0.3.31"
 
 # native:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -44,7 +50,6 @@ opt-level = 2 # fast and small wasm
 # Optimize all dependencies even in debug builds:
 [profile.dev.package."*"]
 opt-level = 2
-
 
 [patch.crates-io]
 

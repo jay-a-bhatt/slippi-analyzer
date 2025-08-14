@@ -145,7 +145,7 @@ impl fmt::Display for Character {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Stage {
     FountainOfDreams,
     PokemonStadium,
@@ -177,11 +177,11 @@ pub enum Stage {
     KongoJungleN64,
     Battlefield,
     FinalDestination,
-    NotStage,
+    Unknown,
 }
 
 impl Stage {
-    pub fn from_id(id: usize) -> Self {
+    pub fn from_id(id: u16) -> Self {
         match id {
             2 => Stage::FountainOfDreams,
             3 => Stage::PokemonStadium,
@@ -213,8 +213,47 @@ impl Stage {
             30 => Stage::KongoJungleN64,
             31 => Stage::Battlefield,
             32 => Stage::FinalDestination,
-            _ => Stage::NotStage,
+            _ => Stage::Unknown,
         }
+    }
+}
+
+impl fmt::Display for Stage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            Self::FountainOfDreams => "Fountain of Dreams",
+            Self::PokemonStadium => "Pokemon Stadium",
+            Self::PeachCastle => "Peach's Castle",
+            Self::KongoJungle => "Kongo Jungle",
+            Self::Brinstar => "Brinstar",
+            Self::Corneria => "Corneria",
+            Self::YoshisStory => "Yoshi's Story",
+            Self::Onett => "Onett",
+            Self::MuteCity => "Mute City",
+            Self::RainbowCruise => "Rainbow Cruise",
+            Self::JungleJapes => "Jungle Japes",
+            Self::GreatBay => "Great Bay",
+            Self::HyruleTemple => "Hyrule Temple",
+            Self::BrinstarDepths => "Brinstar Depths",
+            Self::YoshisIsland => "Yoshi's Island",
+            Self::GreenGreens => "Green Greens",
+            Self::Fourside => "Fourside",
+            Self::MushroomKingdomI => "Mushroom Kingdom I",
+            Self::MushroomKingdomII => "Mushroom Kingdom II",
+            Self::Venom => "Venom",
+            Self::PokeFloats => "Poke Floats",
+            Self::BigBlue => "Big Blue",
+            Self::IcicleMountain => "Icicle Mountain",
+            Self::Icetop => "Icetop",
+            Self::FlatZone => "Flat Zone",
+            Self::DreamLandN64 => "Dream Land 64",
+            Self::YoshisIslandN64 => "Yoshi's Island 64",
+            Self::KongoJungleN64 => "Kongo Jungle 64",
+            Self::Battlefield => "Battlefield",
+            Self::FinalDestination => "Final Destination",
+            Self::Unknown => "UNKNOWN",
+        };
+        write!(f, "{}", name)
     }
 }
 
@@ -330,6 +369,46 @@ pub fn get_total_wins_per_character(games: &Vec<Game>, id: &Id, sort: Sort) -> S
         .join("\n");
 }
 
+pub fn get_total_wins_per_stage(games: &Vec<Game>, id: &Id, sort: Sort) -> String {
+    let wins_by_stage = Mutex::new(HashMap::new());
+
+    games.par_iter().for_each(|game| {
+        if let Some(winner) = get_winner(game) {
+            if let Some(netplay) = &winner.netplay {
+                let matched = match id {
+                    Id::Code(code) => &netplay.code.to_normalized() == code,
+                    Id::Nickname(name) => &netplay.name.to_normalized() == name,
+                };
+
+                if matched {
+                    let stage = Stage::from_id(game.start.stage);
+                    let mut map = wins_by_stage.lock().unwrap();
+                    *map.entry(stage).or_insert(0) += 1;
+                }
+            }
+        }
+    });
+
+    let mut sorted: Vec<_> = wins_by_stage
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .collect();
+
+    match sort {
+        Sort::AlphabeticalAsc => sorted.sort_by_key(|(c, _)| c.to_string()),
+        Sort::AlphabeticalDesc => sorted.sort_by_key(|(c, _)| std::cmp::Reverse(c.to_string())),
+        Sort::CountAsc => sorted.sort_by_key(|(_, count)| *count),
+        Sort::CountDesc => sorted.sort_by_key(|(_, count)| std::cmp::Reverse(*count)),
+    }
+
+    return sorted
+        .into_iter()
+        .map(|(character, count)| format!("{}: {}", character, count))
+        .collect::<Vec<_>>()
+        .join("\n");
+}
+
 fn main() {
     let game: Game = match load_game("slp/main1.slp") {
         Ok(game) => game,
@@ -361,6 +440,6 @@ fn main() {
     let games: Vec<Game> = scan_dir(SLIPPI_PATH);
     let total_wins: i32 = get_total_wins(&games, &identity);
     println!("Total wins = {}", total_wins);
-    let total_wins_sorted = get_total_wins_per_character(&games, &identity, Sort::AlphabeticalAsc);
-    print!("Total wins (Sorted per character) = \n{}", total_wins_sorted);
+    let total_wins_sorted = get_total_wins_per_stage(&games, &identity, Sort::AlphabeticalAsc);
+    print!("Total wins (Sorted per stage) = \n{}", total_wins_sorted);
 }

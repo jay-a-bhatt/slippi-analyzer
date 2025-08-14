@@ -18,9 +18,13 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "eframe template",
+        "Slippi Analyzer",
         native_options,
-        Box::new(|cc| Ok(Box::new(slippi_analyzer::TemplateApp::new(cc)))),
+        Box::new(|cc| {
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+            Ok(Box::new(slippi_analyzer::App::new(cc)))
+        }
+    ),
     )
 }
 

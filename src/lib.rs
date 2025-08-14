@@ -1,9 +1,9 @@
 #![warn(clippy::all, rust_2018_idioms)]
 
 mod app;
-use std::{error::Error, fmt, fs::File, io::BufReader};
+use std::{collections::HashMap, error::Error, fmt, fs::File, io::BufReader, sync::Mutex};
 
-pub use app::TemplateApp;
+pub use app::App;
 use peppi::{game::{immutable::Game, Player}, io::slippi::read};
 use rayon::prelude::*;
 use walkdir::WalkDir;
@@ -97,51 +97,90 @@ impl Character {
             _ => Self::Unknown,
         }
     }
+    pub fn get_melee_icon(character: Self) -> Option<String> {
+        let icon = match character {
+            Self::CaptainFalcon => Some("assets/character_icons/melee/captain_falcon_melee.png"),
+            Self::DonkeyKong => Some("assets/character_icons/melee/donkey_kong_melee.png"),
+            Self::Fox => Some("assets/character_icons/melee/fox_melee.png"),
+            Self::MrGameAndWatch => Some("assets/character_icons/melee/mr_game_and_watch_melee.png"),
+            Self::Kirby => Some("assets/character_icons/melee/kirby_melee.png"),
+            Self::Bowser => Some("assets/character_icons/melee/bowser_melee.png"),
+            Self::Link => Some("assets/character_icons/melee/link_melee.png"),
+            Self::Luigi => Some("assets/character_icons/melee/luigi_melee.png"),
+            Self::Mario => Some("assets/character_icons/melee/mario_melee.png"),
+            Self::Marth => Some("assets/character_icons/melee/marth_melee.png"),
+            Self::Mewtwo => Some("assets/character_icons/melee/mewtwo_melee.png"),
+            Self::Ness => Some("assets/character_icons/melee/ness_melee.png"),
+            Self::Peach => Some("assets/character_icons/melee/peach_melee.png"),
+            Self::Pikachu => Some("assets/character_icons/melee/pikachu_melee.png"),
+            Self::IceClimbers => Some("assets/character_icons/melee/ice_climbers_melee.png"),
+            Self::Jigglypuff => Some("assets/character_icons/melee/jigglypuff_melee.png"),
+            Self::Samus => Some("assets/character_icons/melee/samus_melee.png"),
+            Self::Yoshi => Some("assets/character_icons/melee/yoshi_melee.png"),
+            Self::Zelda => Some("assets/character_icons/melee/zelda_melee.png"),
+            Self::Sheik => Some("assets/character_icons/melee/sheik_melee.png"),
+            Self::Falco => Some("assets/character_icons/melee/falco_melee.png"),
+            Self::YoungLink => Some("assets/character_icons/melee/young_link_melee.png"),
+            Self::DrMario => Some("assets/character_icons/melee/dr_mario_melee.png"),
+            Self::Roy => Some("assets/character_icons/melee/roy_melee.png"),
+            Self::Pichu => Some("assets/character_icons/melee/pichu_melee.png"),
+            Self::Ganondorf => Some("assets/character_icons/melee/ganon_melee.png"),
+            Self::MasterHand => None,
+            Self::MaleWireframe => None,
+            Self::FemaleWireframe => None,
+            Self::GigaBowser => None,
+            Self::CrazyHand => None,
+            Self::Sandbag => None,
+            Self::Popo => None,
+            Self::Unknown => None,
+        };
+        return icon.map(|s| s.to_string());
+    }
 }
 
 impl fmt::Display for Character {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
-            Character::CaptainFalcon => "Captain Falcon",
-            Character::DonkeyKong => "Donkey Kong",
-            Character::Fox => "Fox",
-            Character::MrGameAndWatch => "Mr. Game and Watch",
-            Character::Kirby => "Kirby",
-            Character::Bowser => "Bowser",
-            Character::Link => "Link",
-            Character::Luigi => "Luigi",
-            Character::Mario => "Mario",
-            Character::Marth => "Marth",
-            Character::Mewtwo => "Mewtwo",
-            Character::Ness => "Ness",
-            Character::Peach => "Peach",
-            Character::Pikachu => "Pikachu",
-            Character::IceClimbers => "Ice Climbers",
-            Character::Jigglypuff => "Jigglypuff",
-            Character::Samus => "Samus",
-            Character::Yoshi => "Yoshi",
-            Character::Zelda => "Zelda",
-            Character::Sheik => "Sheik",
-            Character::Falco => "Falco",
-            Character::YoungLink => "Young Link",
-            Character::DrMario => "Dr. Mario",
-            Character::Roy => "Roy",
-            Character::Pichu => "Pichu",
-            Character::Ganondorf => "Ganondorf",
-            Character::MasterHand => "Master Hand",
-            Character::MaleWireframe => "Male Wireframe",
-            Character::FemaleWireframe => "Female Wireframe",
-            Character::GigaBowser => "Giga Bowser",
-            Character::CrazyHand => "Crazy Hand",
-            Character::Sandbag => "Sandbag",
-            Character::Popo => "Popo",
-            Character::Unknown => "UNKNOWN",
+            Self::CaptainFalcon => "Captain Falcon",
+            Self::DonkeyKong => "Donkey Kong",
+            Self::Fox => "Fox",
+            Self::MrGameAndWatch => "Mr. Game and Watch",
+            Self::Kirby => "Kirby",
+            Self::Bowser => "Bowser",
+            Self::Link => "Link",
+            Self::Luigi => "Luigi",
+            Self::Mario => "Mario",
+            Self::Marth => "Marth",
+            Self::Mewtwo => "Mewtwo",
+            Self::Ness => "Ness",
+            Self::Peach => "Peach",
+            Self::Pikachu => "Pikachu",
+            Self::IceClimbers => "Ice Climbers",
+            Self::Jigglypuff => "Jigglypuff",
+            Self::Samus => "Samus",
+            Self::Yoshi => "Yoshi",
+            Self::Zelda => "Zelda",
+            Self::Sheik => "Sheik",
+            Self::Falco => "Falco",
+            Self::YoungLink => "Young Link",
+            Self::DrMario => "Dr. Mario",
+            Self::Roy => "Roy",
+            Self::Pichu => "Pichu",
+            Self::Ganondorf => "Ganondorf",
+            Self::MasterHand => "Master Hand",
+            Self::MaleWireframe => "Male Wireframe",
+            Self::FemaleWireframe => "Female Wireframe",
+            Self::GigaBowser => "Giga Bowser",
+            Self::CrazyHand => "Crazy Hand",
+            Self::Sandbag => "Sandbag",
+            Self::Popo => "Popo",
+            Self::Unknown => "UNKNOWN",
         };
         write!(f, "{}", name)
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Stage {
     FountainOfDreams,
     PokemonStadium,
@@ -173,11 +212,11 @@ pub enum Stage {
     KongoJungleN64,
     Battlefield,
     FinalDestination,
-    NotStage,
+    Unknown,
 }
 
 impl Stage {
-    pub fn from_id(id: usize) -> Self {
+    pub fn from_id(id: u16) -> Self {
         match id {
             2 => Stage::FountainOfDreams,
             3 => Stage::PokemonStadium,
@@ -209,8 +248,84 @@ impl Stage {
             30 => Stage::KongoJungleN64,
             31 => Stage::Battlefield,
             32 => Stage::FinalDestination,
-            _ => Stage::NotStage,
+            _ => Stage::Unknown,
         }
+    }
+
+        pub fn get_stage_icon(stage: Self) -> Option<String> {
+        let icon = match stage {
+            Self::FountainOfDreams => Some("assets/stage_icons/fountain_of_dreams.png"),
+            Self::PokemonStadium => Some("assets/stage_icons/pokemon_stadium.png"),
+            Self::PeachCastle => Some("assets/stage_icons/princess_peachs_castle.png"),
+            Self::KongoJungle => Some("assets/stage_icons/kongo_jungle.png"),
+            Self::Brinstar => Some("assets/stage_icons/brinstar.png"),
+            Self::Corneria => Some("assets/stage_icons/corneria.png"),
+            Self::YoshisStory => Some("assets/stage_icons/yoshis_story.png"),
+            Self::Onett => Some("assets/stage_icons/onett.png"),
+            Self::MuteCity => Some("assets/stage_icons/mute_city.png"),
+            Self::RainbowCruise => Some("assets/stage_icons/rainbow_cruise.png"),
+            Self::JungleJapes => Some("assets/stage_icons/jungle_japes.png"),
+            Self::GreatBay => Some("assets/stage_icons/great_bay.png"),
+            Self::HyruleTemple => Some("assets/stage_icons/hyrule_temple.png"),
+            Self::BrinstarDepths => Some("assets/stage_icons/brinstar_depths.png"),
+            Self::YoshisIsland => Some("assets/stage_icons/yoshis_island.png"),
+            Self::GreenGreens => Some("assets/stage_icons/green_greens.png"),
+            Self::Fourside => Some("assets/stage_icons/fourside.png"),
+            Self::MushroomKingdomI => Some("assets/stage_icons/mushroom_kingdom_1.png"),
+            Self::MushroomKingdomII => Some("assets/stage_icons/mushroom_kingdom_2.png"),
+            Self::Venom => Some("assets/stage_icons/venom.png"),
+            Self::PokeFloats => Some("assets/stage_icons/poke_floats.png"),
+            Self::BigBlue => Some("assets/stage_icons/big_blue.png"),
+            Self::IcicleMountain => Some("assets/stage_icons/icicle_mountain.png"),
+            Self::Icetop => None,
+            Self::FlatZone => Some("assets/stage_icons/flat_zone.png"),
+            Self::DreamLandN64 => Some("assets/stage_icons/dream_land_64.png"),
+            Self::YoshisIslandN64 => Some("assets/stage_icons/yoshis_island_64.png"),
+            Self::KongoJungleN64 => Some("assets/stage_icons/kongo_jungle_64.png"),
+            Self::Battlefield => Some("assets/stage_icons/battlefield.png"),
+            Self::FinalDestination => Some("assets/stage_icons/final_destination.png"),
+            Self::Unknown => None,
+        };
+        return icon.map(|s| s.to_string());
+    }
+}
+
+impl fmt::Display for Stage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            Self::FountainOfDreams => "Fountain of Dreams",
+            Self::PokemonStadium => "Pokemon Stadium",
+            Self::PeachCastle => "Peach's Castle",
+            Self::KongoJungle => "Kongo Jungle",
+            Self::Brinstar => "Brinstar",
+            Self::Corneria => "Corneria",
+            Self::YoshisStory => "Yoshi's Story",
+            Self::Onett => "Onett",
+            Self::MuteCity => "Mute City",
+            Self::RainbowCruise => "Rainbow Cruise",
+            Self::JungleJapes => "Jungle Japes",
+            Self::GreatBay => "Great Bay",
+            Self::HyruleTemple => "Hyrule Temple",
+            Self::BrinstarDepths => "Brinstar Depths",
+            Self::YoshisIsland => "Yoshi's Island",
+            Self::GreenGreens => "Green Greens",
+            Self::Fourside => "Fourside",
+            Self::MushroomKingdomI => "Mushroom Kingdom I",
+            Self::MushroomKingdomII => "Mushroom Kingdom II",
+            Self::Venom => "Venom",
+            Self::PokeFloats => "Poke Floats",
+            Self::BigBlue => "Big Blue",
+            Self::IcicleMountain => "Icicle Mountain",
+            Self::Icetop => "Icetop",
+            Self::FlatZone => "Flat Zone",
+            Self::DreamLandN64 => "Dream Land 64",
+            Self::YoshisIslandN64 => "Yoshi's Island 64",
+            Self::KongoJungleN64 => "Kongo Jungle 64",
+            Self::Battlefield => "Battlefield",
+            Self::FinalDestination => "Final Destination",
+            Self::Unknown => "UNKNOWN",
+        };
+        write!(f, "{}", name)
     }
 }
 
@@ -284,4 +399,76 @@ fn get_total_wins(games: &Vec<Game>, id: &Id) -> i32 {
             }
         })
         .sum();
+}
+
+pub fn get_total_wins_per_character(games: &Vec<Game>, id: &Id, sort: Sort) -> Vec<(Character, usize)> {
+    let wins_by_character = Mutex::new(HashMap::new());
+
+    games.par_iter().for_each(|game| {
+        if let Some(winner) = get_winner(game) {
+            if let Some(netplay) = &winner.netplay {
+                let matched = match id {
+                    Id::Code(code) => &netplay.code.to_normalized() == code,
+                    Id::Nickname(name) => &netplay.name.to_normalized() == name,
+                };
+
+                if matched {
+                    let character = Character::from_id(winner.character);
+                    let mut map = wins_by_character.lock().unwrap();
+                    *map.entry(character).or_insert(0) += 1;
+                }
+            }
+        }
+    });
+
+    let mut sorted: Vec<_> = wins_by_character
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .collect();
+
+    match sort {
+        Sort::AlphabeticalAsc => sorted.sort_by_key(|(c, _)| c.to_string()),
+        Sort::AlphabeticalDesc => sorted.sort_by_key(|(c, _)| std::cmp::Reverse(c.to_string())),
+        Sort::CountAsc => sorted.sort_by_key(|(_, count)| *count),
+        Sort::CountDesc => sorted.sort_by_key(|(_, count)| std::cmp::Reverse(*count)),
+    }
+
+    sorted
+}
+
+pub fn get_total_wins_per_stage(games: &Vec<Game>, id: &Id, sort: Sort) -> Vec<(Stage, u16)> {
+    let wins_by_stage = Mutex::new(HashMap::new());
+
+    games.par_iter().for_each(|game| {
+        if let Some(winner) = get_winner(game) {
+            if let Some(netplay) = &winner.netplay {
+                let matched = match id {
+                    Id::Code(code) => &netplay.code.to_normalized() == code,
+                    Id::Nickname(name) => &netplay.name.to_normalized() == name,
+                };
+
+                if matched {
+                    let stage = Stage::from_id(game.start.stage);
+                    let mut map = wins_by_stage.lock().unwrap();
+                    *map.entry(stage).or_insert(0) += 1;
+                }
+            }
+        }
+    });
+
+    let mut sorted: Vec<_> = wins_by_stage
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .collect();
+
+    match sort {
+        Sort::AlphabeticalAsc => sorted.sort_by_key(|(c, _)| c.to_string()),
+        Sort::AlphabeticalDesc => sorted.sort_by_key(|(c, _)| std::cmp::Reverse(c.to_string())),
+        Sort::CountAsc => sorted.sort_by_key(|(_, count)| *count),
+        Sort::CountDesc => sorted.sort_by_key(|(_, count)| std::cmp::Reverse(*count)),
+    }
+
+    return sorted;
 }

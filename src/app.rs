@@ -14,7 +14,7 @@ pub enum IdType {
 /// We derive Deserialize/Serialize so we can persist app state on shutdown.
 #[derive(serde::Deserialize, serde::Serialize)]
 #[serde(default)] // if we add new fields, give them default values when deserializing old state
-pub struct TemplateApp {
+pub struct App {
     #[serde(skip)]
     page: Page,
 
@@ -31,13 +31,22 @@ pub struct TemplateApp {
     slippi_path: Option<String>,
 
     #[serde(skip)]
-    show_win_popup: bool,
+    show_win_character_popup: bool,
 
     #[serde(skip)]
-    total_wins: Option<i32>,
+    show_win_stage_popup: bool,
+
+    #[serde(skip)]
+    total_wins: Option<usize>,
+
+    #[serde(skip)]
+    character_win_data: Vec<(Character, usize)>,
+
+    #[serde(skip)]
+    stage_win_data: Vec<(Stage, u16)>
 }
 
-impl Default for TemplateApp {
+impl Default for App {
     fn default() -> Self {
         Self {
             page: Page::Home,
@@ -45,13 +54,16 @@ impl Default for TemplateApp {
             identity_input: String::new(),
             games: Vec::new(),
             slippi_path: None,
-            show_win_popup: false,
+            show_win_character_popup: false,
+            show_win_stage_popup: false,
             total_wins: None,
+            character_win_data: Vec::new(),
+            stage_win_data: Vec::new(),
         }
     }
 }
 
-impl TemplateApp {
+impl App {
     /// Called once before the first frame.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         // This is also where you can customize the look and feel of egui using
@@ -67,7 +79,7 @@ impl TemplateApp {
     }
 }
 
-impl eframe::App for TemplateApp {
+impl eframe::App for App {
     /// Called by the framework to save state before shutdown.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, eframe::APP_KEY, self);
@@ -131,7 +143,7 @@ impl eframe::App for TemplateApp {
                     }
                 }
                 Page::AllWins => {
-                    ui.heading("Get Total Wins");
+                    ui.heading("Get Total Wins (Sorted)");
 
                     ui.horizontal(|ui| {
                         ui.label("ID Type:");
@@ -144,34 +156,101 @@ impl eframe::App for TemplateApp {
                     ui.text_edit_singleline(&mut self.identity_input);
 
                     ui.add_space(10.0);
-                    if ui.button("Submit").clicked() {
-                        // You can call your get_total_wins function here
-                        // let wins = get_total_wins(self.games.clone(), self.id_type, self.identity_input.clone());
-                        // println!("Total wins: {}", wins);
+                    if ui.button("Submit (Sort by Character)").clicked() {
                         let id = match self.id_type {
                             IdType::Nickname => Id::Nickname(self.identity_input.clone()),
                             IdType::Code => Id::Code(self.identity_input.clone()),
                         };
 
-                        let wins: i32 = get_total_wins(&self.games, &id);
-                        self.total_wins = Some(wins);
-                        self.show_win_popup = true;
+                        self.character_win_data = get_total_wins_per_character(&self.games, &id, Sort::CountDesc);
+                        self.show_win_character_popup = true;
                     }
 
-                    if self.show_win_popup {
-                        egui::Window::new("Total Wins")
+                    if ui.button("Submit (Sort by Stage)").clicked() {
+                        let id = match self.id_type {
+                            IdType::Nickname => Id::Nickname(self.identity_input.clone()),
+                            IdType::Code => Id::Code(self.identity_input.clone()),
+                        };
+
+                        self.stage_win_data = get_total_wins_per_stage(&self.games, &id, Sort::CountDesc);
+                        self.show_win_stage_popup = true;
+                    }
+
+                    if self.show_win_character_popup {
+                        egui::Window::new("Wins by Character")
                             .collapsible(false)
-                            .resizable(false)
+                            .resizable(true)
                             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                             .show(ctx, |ui| {
-                                if let Some(wins) = self.total_wins {
-                                    ui.label(format!("Total Wins: {}", wins));
-                                } else {
-                                    ui.label("No data available.");
+                                let total_wins: usize = self.character_win_data.iter().map(|(_, count)| count).sum();
+                                for (character, count) in &self.character_win_data {
+                                    let percentage = if total_wins > 0 {
+                                        (*count as f64 / total_wins as f64) * 100.0
+                                    } else {
+                                        0.0
+                                    };
+                                    ui.horizontal(|ui| {
+                                        if let Some(icon_path) = Character::get_melee_icon(*character) {
+                                            let uri = format!("file://{}", icon_path);
+                                            ui.add(egui::Image::from_uri(uri));
+                                        };
+                                        ui.label(format!(
+                                            "{}: {} wins ({:.1}%)", 
+                                            character, 
+                                            count,
+                                            percentage
+                                        ));
+                                    });
                                 }
 
+                                self.total_wins = Some(total_wins);
+
+                                ui.add_space(10.0);
+                                ui.label(format!("Total wins: {}", total_wins));
+
+                                ui.add_space(10.0);
                                 if ui.button("Close").clicked() {
-                                    self.show_win_popup = false;
+                                    self.show_win_character_popup = false;
+                                }
+                            });
+                    }
+
+                    if self.show_win_stage_popup {
+                        egui::Window::new("Wins by Stage")
+                            .collapsible(false)
+                            .resizable(true)
+                            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                            .show(ctx, |ui| {
+                                let total_wins: u16 = self.stage_win_data.iter().map(|(_, count)| count).sum();
+
+                                for (stage, count) in &self.stage_win_data {
+                                    let percentage = if total_wins > 0 {
+                                        (*count as f64 / total_wins as f64) * 100.0
+                                    } else {
+                                        0.0
+                                    };
+
+                                    ui.horizontal(|ui| {
+                                        if let Some(icon_path) = Stage::get_stage_icon(*stage) {
+                                            let uri = format!("file://{}", icon_path);
+                                            ui.add(egui::Image::from_uri(uri));
+                                        }
+
+                                        ui.label(format!(
+                                            "{}: {} wins ({:.1}%)",
+                                            stage,
+                                            count,
+                                            percentage
+                                        ));
+                                    });
+                                }
+
+                                ui.add_space(10.0);
+                                ui.label(format!("Total wins: {}", total_wins));
+
+                                ui.add_space(10.0);
+                                if ui.button("Close").clicked() {
+                                    self.show_win_stage_popup = false;
                                 }
                             });
                     }
